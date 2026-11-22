@@ -1,0 +1,19 @@
+name: sprintos
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sprintos
+      POSTGRES_PASSWORD: sprintos_local
+      POSTGRES_DB: sprintos
+    ports:
+      - '127.0.0.1:54322:5432'
+    volumes:
+      - sprintos-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sprintos -d sprintos']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  sprintos-data:

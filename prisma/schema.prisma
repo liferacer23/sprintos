@@ -1,0 +1,353 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum IssueStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+  CANCELLED
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  demo         Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+}
+
+model Workspace {
+  id            String            @id @default(cuid())
+  name          String
+  demo          Boolean           @default(false)
+  expiresAt     DateTime?
+  createdAt     DateTime          @default(now())
+  members       Membership[]
+  teams         Team[]
+  projects      Project[]
+  issues        Issue[]
+  sprints       Sprint[]
+  labels        Label[]
+  milestones    Milestone[]
+  comments      Comment[]
+  attachments   Attachment[]
+  activities    Activity[]
+  invitations   Invitation[]
+  notifications Notification[]
+  github        GitHubConnection?
+  pullRequests  PullRequest[]
+  oauthStates   OAuthState[]
+
+  @@index([demo, expiresAt])
+}
+
+model Membership {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role          Role           @default(MEMBER)
+  createdAt     DateTime       @default(now())
+  sessions      Session[]
+  teams         TeamMember[]
+  assignments   Issue[]        @relation("Assignee")
+  createdIssues Issue[]        @relation("Creator")
+  comments      Comment[]
+  activities    Activity[]
+  notifications Notification[]
+
+  @@unique([workspaceId, userId])
+}
+
+model Session {
+  id           String     @id @default(cuid())
+  tokenHash    String     @unique
+  membershipId String
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+
+  @@index([expiresAt])
+}
+
+model Team {
+  id          String       @id @default(cuid())
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  key         String
+  counter     Int          @default(0)
+  createdAt   DateTime     @default(now())
+  members     TeamMember[]
+  projects    Project[]
+  issues      Issue[]
+  sprints     Sprint[]
+
+  @@unique([workspaceId, key])
+}
+
+model TeamMember {
+  id           String     @id @default(cuid())
+  teamId       String
+  team         Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  membershipId String
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  capacity     Int        @default(20)
+
+  @@unique([teamId, membershipId])
+}
+
+model Project {
+  id          String      @id @default(cuid())
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  teamId      String
+  team        Team        @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  name        String
+  description String      @default("")
+  status      String      @default("ACTIVE")
+  color       String      @default("#6f82c7")
+  startDate   DateTime    @db.Date
+  targetDate  DateTime    @db.Date
+  createdAt   DateTime    @default(now())
+  issues      Issue[]
+  milestones  Milestone[]
+
+  @@index([workspaceId, status])
+}
+
+model Sprint {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  teamId           String
+  team             Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  name             String
+  goal             String    @default("")
+  status           String    @default("PLANNED")
+  startDate        DateTime  @db.Date
+  endDate          DateTime  @db.Date
+  startedAt        DateTime?
+  completedAt      DateTime?
+  plannedPoints    Int       @default(0)
+  initialRemaining Int       @default(0)
+  completedPoints  Int       @default(0)
+  issues           Issue[]
+
+  @@index([workspaceId, status])
+  @@index([teamId, status])
+}
+
+model Milestone {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String
+  dueDate     DateTime  @db.Date
+  issues      Issue[]
+
+  @@index([workspaceId, dueDate])
+}
+
+model Issue {
+  id           String        @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  teamId       String
+  team         Team          @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  number       Int
+  title        String
+  description  String        @default("")
+  status       IssueStatus   @default(BACKLOG)
+  priority     Int           @default(2)
+  points       Int           @default(0)
+  position     Int           @default(0)
+  labels       String[]
+  assigneeId   String?
+  assignee     Membership?   @relation("Assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  creatorId    String?
+  creator      Membership?   @relation("Creator", fields: [creatorId], references: [id], onDelete: SetNull)
+  projectId    String?
+  project      Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  sprintId     String?
+  sprint       Sprint?       @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  milestoneId  String?
+  milestone    Milestone?    @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  parentId     String?
+  parent       Issue?        @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks     Issue[]       @relation("Subtasks")
+  githubKey    String?
+  version      Int           @default(0)
+  dueDate      DateTime?     @db.Date
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  comments     Comment[]
+  attachments  Attachment[]
+  activities   Activity[]
+  pullRequests PullRequest[]
+
+  @@unique([teamId, number])
+  @@unique([workspaceId, githubKey])
+  @@index([workspaceId, status, position])
+  @@index([workspaceId, createdAt, id])
+  @@index([workspaceId, projectId, status])
+  @@index([workspaceId, assigneeId, status])
+  @@index([sprintId, status])
+  @@index([parentId])
+}
+
+model Label {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  color       String
+
+  @@unique([workspaceId, name])
+}
+
+model Comment {
+  id          String      @id @default(cuid())
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  issueId     String
+  issue       Issue       @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorId    String?
+  author      Membership? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body        String
+  createdAt   DateTime    @default(now())
+
+  @@index([issueId, createdAt])
+}
+
+model Attachment {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  issueId     String
+  issue       Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  name        String
+  contentType String
+  size        Int
+  sha256      String
+  bytes       Bytes
+  createdAt   DateTime  @default(now())
+
+  @@index([issueId])
+}
+
+model Activity {
+  id          String      @id @default(cuid())
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  issueId     String?
+  issue       Issue?      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  actorId     String?
+  actor       Membership? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action      String
+  detail      String
+  metadata    Json        @default("{}")
+  createdAt   DateTime    @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([issueId, createdAt])
+}
+
+model Notification {
+  id          String     @id @default(cuid())
+  workspaceId String
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  memberId    String
+  member      Membership @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  title       String
+  text        String
+  issueId     String?
+  read        Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+
+  @@index([memberId, read, createdAt])
+}
+
+model Invitation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String
+  role        Role
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, expiresAt])
+}
+
+model GitHubConnection {
+  id             String    @id @default(cuid())
+  workspaceId    String    @unique
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  login          String
+  encryptedToken String
+  repository     String?
+  updatedAt      DateTime  @updatedAt
+}
+
+model OAuthState {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  memberId    String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+}
+
+model PullRequest {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  issueId     String?
+  issue       Issue?    @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  number      Int
+  repository  String
+  title       String
+  state       String
+  url         String?
+  source      String
+  updatedAt   DateTime  @default(now())
+
+  @@unique([workspaceId, repository, number])
+}
+
+model WebhookDelivery {
+  id         String   @id
+  receivedAt DateTime @default(now())
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int      @default(1)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
