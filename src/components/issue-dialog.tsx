@@ -523,7 +523,7 @@ export function IssueDialog({
                 {details.attachments.map((a) => (
                   <div className="attachment-row" key={a.id}>
                     <Paperclip size={15} />
-                    <a href={`/api/attachments/${a.id}`}>
+                    <a href={`/api/attachments/${a.id}`} download={a.name}>
                       {a.name}
                       <small>
                         {Math.ceil(a.size / 1024)} KB · {a.contentType}
