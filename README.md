@@ -2,7 +2,7 @@
 
 An engineering workspace connecting issues, delivery cycles, roadmaps and team capacity. Built around real PostgreSQL transactions and workspace permissions, with an immediately accessible, isolated product demo.
 
-**Live application:** deployment is intentionally deferred. Run locally and select **Explore the live demo**. Each visitor receives a separate synthetic workspace, with a scoped reset and seven-day expiry. No external accounts or integration credentials are required for the core demo.
+[Live demo](https://sprintos-azure.vercel.app) · Each visitor receives a separate synthetic workspace, with a scoped reset and seven-day expiry. No external accounts or integration credentials are required for the core demo.
 
 ![SprintOS board](public/screenshots/desktop-board.png)
 
@@ -113,9 +113,7 @@ CI runs installation, migrations, types, lint, formatting, tests, build and brow
 
 ## Deployment preparation
 
-Deployment is on hold at the owner's request. No public URL, managed database or production environment is claimed.
-
-When authorized, connect this personal repository to Vercel with Node 22, provision a separate PostgreSQL database and configure environment variables. Apply `pnpm db:migrate` with the deployment database before serving traffic, run the normal `pnpm build`, and set `APP_URL` to the canonical HTTPS origin. Configure a managed daily request to `GET /api/cron` with `Authorization: Bearer <CRON_SECRET>`. Verify authentication, demo isolation/reset, issue writes, authorized downloads and the key product routes on the actual deployment. Add its verified URL here.
+For a separate deployment, connect this repository to Vercel with Node 22, provision a separate PostgreSQL database and configure environment variables. Apply `pnpm db:migrate` with the deployment database before serving traffic, run the normal `pnpm build`, and set `APP_URL` to the canonical HTTPS origin. Configure a managed daily request to `GET /api/cron` with `Authorization: Bearer <CRON_SECRET>`. Verify authentication, demo isolation/reset, issue writes, authorized downloads and the key product routes on the actual deployment.
 
 ## Boundaries and roadmap
 
