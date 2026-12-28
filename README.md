@@ -12,6 +12,16 @@ An engineering workspace connecting issues, delivery cycles, roadmaps and team c
 
 </details>
 
+## Run with Docker
+
+From the repository root, run
+
+```sh
+docker compose up --build app
+```
+
+Open [http://127.0.0.1:3202](http://127.0.0.1:3202). Compose waits for PostgreSQL and applies migrations before starting Next.js. The database uses a named volume. Stop both services with `docker compose down`.
+
 ## Product workflows
 
 - Persistent issues and one level of subtasks, six statuses, priorities, labels, estimates, due dates, assignments, comments and downloadable attachments.
